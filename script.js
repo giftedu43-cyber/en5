@@ -80,6 +80,8 @@ let activeRoute = null;
 let routeMap = null;
 let routeLayer = null;
 let userLocationMarker = null;
+let currentUserCoordinates = null;
+let useCurrentLocationAsStart = false;
 let builderMap = null;
 let builderLayer = null;
 let selectedCustomSpotIds = [];
@@ -145,20 +147,24 @@ function showMyLocation() {
   navigator.geolocation.getCurrentPosition(position => {
     if (!ensureRouteMap()) return;
     const { latitude, longitude } = position.coords;
+    currentUserCoordinates = [latitude, longitude];
+    useCurrentLocationAsStart = true;
     if (userLocationMarker) userLocationMarker.remove();
     const icon = L.divIcon({ className: "", html: '<span class="user-marker"></span>', iconSize: [18, 18], iconAnchor: [9, 9] });
     userLocationMarker = L.marker([latitude, longitude], { icon }).bindPopup("현재 위치").addTo(routeMap);
     routeMap.setView([latitude, longitude], 15);
-    note.textContent = "현재 위치를 지도에 표시했어요. 위치는 저장하지 않습니다.";
+    updateNavigation();
+    note.textContent = "현재 위치에서 첫 번째 탐방 지점까지 길찾기를 제공해요. 위치는 저장하지 않습니다.";
   }, () => { note.textContent = "위치 권한이 허용되지 않았어요. 기기 설정에서 위치 권한을 허용하면 사용할 수 있습니다."; }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
 }
 
 function updateNavigation() {
   const stops = routeStops[activeRoute.name];
+  const isStartingFromMyLocation = useCurrentLocationAsStart && currentStep === 0;
   document.getElementById("modalTitle").textContent = activeRoute.name;
   document.getElementById("navPlace").textContent = stops[currentStep];
-  document.getElementById("navDescription").innerHTML = `${currentStep === 2 ? "가상의 로컬 탐방 지점도 함께 둘러보세요." : "해안길을 따라 탐방 지점으로 이동하세요."} <span class="demo-label inline">예시 안내</span>`;
-  document.getElementById("gpsNote").textContent = "위치 권한을 허용하면 현재 위치를 지도에 표시합니다. 위치는 저장하지 않습니다.";
+  document.getElementById("navDescription").innerHTML = `${isStartingFromMyLocation ? "현재 위치에서 첫 번째 탐방 지점으로 이동하세요." : currentStep === 2 ? "가상의 로컬 탐방 지점도 함께 둘러보세요." : "해안길을 따라 탐방 지점으로 이동하세요."} <span class="demo-label inline">예시 안내</span>`;
+  document.getElementById("gpsNote").textContent = isStartingFromMyLocation ? "현재 위치에서 첫 번째 탐방 지점까지 길찾기를 제공해요. 위치는 저장하지 않습니다." : "위치 권한을 허용하면 현재 위치를 지도에 표시합니다. 위치는 저장하지 않습니다.";
   document.getElementById("completeRoute").textContent = currentStep === stops.length - 1 ? "루트 완주하고 100P 받기" : "길찾기";
   renderRouteMap();
 }
@@ -170,8 +176,8 @@ function openNaverWalkingGuide(origin, destination, originName, destinationName)
   window.open(guideLink, "_blank", "noopener");
 }
 
-function openNavigation(route = dailyRoutes(activeTaste)[0]) { activeRoute = route; currentStep = 0; modal.hidden = false; document.body.style.overflow = "hidden"; updateNavigation(); }
-function closeModal() { modal.hidden = true; document.body.style.overflow = ""; }
+function openNavigation(route = dailyRoutes(activeTaste)[0]) { activeRoute = route; currentStep = 0; currentUserCoordinates = null; useCurrentLocationAsStart = false; modal.hidden = false; document.body.style.overflow = "hidden"; updateNavigation(); }
+function closeModal() { modal.hidden = true; currentUserCoordinates = null; useCurrentLocationAsStart = false; if (userLocationMarker) { userLocationMarker.remove(); userLocationMarker = null; } document.body.style.overflow = ""; }
 function ensureBuilderMap() {
   if (!window.L) return false;
   if (!builderMap) {
@@ -273,7 +279,12 @@ document.getElementById("completeRoute").addEventListener("click", () => {
   const stops = routeStops[activeRoute.name];
   const coordinates = routeCoordinates(activeRoute.name);
   if (currentStep < stops.length - 1) {
-    openNaverWalkingGuide(coordinates[currentStep], coordinates[currentStep + 1], stops[currentStep], stops[currentStep + 1]);
+    if (useCurrentLocationAsStart && currentStep === 0 && currentUserCoordinates) {
+      openNaverWalkingGuide(currentUserCoordinates, coordinates[0], "내 현재 위치", stops[0]);
+      useCurrentLocationAsStart = false;
+    } else {
+      openNaverWalkingGuide(coordinates[currentStep], coordinates[currentStep + 1], stops[currentStep], stops[currentStep + 1]);
+    }
   }
   if (currentStep < stops.length - 1) { currentStep += 1; updateNavigation(); } else { awardRoutePoints(activeRoute.name); closeModal(); }
 });
