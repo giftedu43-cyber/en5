@@ -166,6 +166,7 @@ function updateNavigation() {
   document.getElementById("navDescription").innerHTML = `${isStartingFromMyLocation ? "현재 위치에서 첫 번째 탐방 지점으로 이동하세요." : currentStep === 2 ? "가상의 로컬 탐방 지점도 함께 둘러보세요." : "해안길을 따라 탐방 지점으로 이동하세요."} <span class="demo-label inline">예시 안내</span>`;
   document.getElementById("gpsNote").textContent = isStartingFromMyLocation ? "현재 위치에서 첫 번째 탐방 지점까지 길찾기를 제공해요. 위치는 저장하지 않습니다." : "위치 권한을 허용하면 현재 위치를 지도에 표시합니다. 위치는 저장하지 않습니다.";
   document.getElementById("completeRoute").textContent = currentStep === stops.length - 1 ? "루트 완주하고 100P 받기" : "길찾기";
+  document.getElementById("backRouteButton").disabled = currentStep === 0;
   renderRouteMap();
 }
 
@@ -275,13 +276,17 @@ document.getElementById("exchangePoints").addEventListener("click", () => showNo
 document.getElementById("showMyLocation").addEventListener("click", showMyLocation);
 document.getElementById("closeModal").addEventListener("click", closeModal);
 modal.addEventListener("click", event => { if (event.target === modal) closeModal(); });
+document.getElementById("backRouteButton").addEventListener("click", () => {
+  if (currentStep === 0) return;
+  currentStep -= 1;
+  updateNavigation();
+});
 document.getElementById("completeRoute").addEventListener("click", () => {
   const stops = routeStops[activeRoute.name];
   const coordinates = routeCoordinates(activeRoute.name);
   if (currentStep < stops.length - 1) {
     if (useCurrentLocationAsStart && currentStep === 0 && currentUserCoordinates) {
       openNaverWalkingGuide(currentUserCoordinates, coordinates[0], "내 현재 위치", stops[0]);
-      useCurrentLocationAsStart = false;
     } else {
       openNaverWalkingGuide(coordinates[currentStep], coordinates[currentStep + 1], stops[currentStep], stops[currentStep + 1]);
     }
